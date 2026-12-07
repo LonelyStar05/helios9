@@ -1,6 +1,19 @@
 # HELIOS-9: Đường về Trái Đất — game kinh dị co-op
 
-Toàn bộ game nằm trong một file `index.html`. Các bản cũ được giữ lại dưới tên `index.backup-*.html`.
+**Chơi ngay:** https://lonelystar05.github.io/helios9/
+
+Toàn bộ game nằm trong một file `index.html`. Các bản cũ được giữ lại dưới tên `index.backup-*.html` (chỉ có trong thư mục trên máy).
+
+### Cập nhật bản online
+
+GitHub Pages đang phát từ nhánh `gh-pages` của repo `LonelyStar05/helios9`. Sửa `index.html` xong thì đẩy lên cả hai nhánh:
+
+```bash
+git add -A && git commit -m "cập nhật game"
+git push origin main && git push origin main:gh-pages
+```
+
+Khoảng 1 phút sau, link chơi sẽ có bản mới.
 
 ## Cốt truyện
 
