@@ -3457,7 +3457,7 @@
         const d = Math.min(99, ...crew.map(c => Math.hypot(c.x - cx, c.y - cy)));
         if (d > bestD) { bestD = d; best = [cx, cy]; }
       }
-      e.state = 'flee'; e.modeTimer = Mission.ms.frenzy ? 4.5 : 11; e.deceiveHoverTimer = 0; e.alertTimer = 0;
+      e.state = 'flee'; e.modeTimer = Mission.ms.frenzy ? 7 : 11; e.deceiveHoverTimer = 0; e.alertTimer = 0;
       e.targetX = best[0]; e.targetY = best[1];
     }
 
@@ -3620,9 +3620,12 @@
       const fwdX = -Math.sin(p0.yaw), fwdY = -Math.cos(p0.yaw);
       const inCone = (x, y) => {
         const dx = x - p0.x, dy = y - p0.y, d = Math.hypot(dx, dy);
-        return d < 4.5 && (dx * fwdX + dy * fwdY) / Math.max(0.01, d) > 0.5 && hasLineOfSight(p0.x, p0.y, x, y);
+        return d < 4.5 && (dx * fwdX + dy * fwdY) / Math.max(0.01, d) > 0.45 && hasLineOfSight(p0.x, p0.y, x, y);
       };
-      if (e.state !== 'flee' && inCone(e.x, e.y)) {
+      // Vụ nổ EMP tỏa tròn ~6 m: Thực Thể ở sát bên hoặc SAU LƯNG cũng trúng (chỉ bắn xa mới cần ngắm)
+      const inBlast = (x, y) => { const d = Math.hypot(x - p0.x, y - p0.y); return d < 1.3 || (d < 2.3 && hasLineOfSight(p0.x, p0.y, x, y)); };
+      const ex = game.isHost ? e.x : (e.tx ?? e.x), ey = game.isHost ? e.y : (e.ty ?? e.y);   // máy khách: thử cả vị trí mới nhất từ chủ phòng
+      if (e.state !== 'flee' && (inBlast(e.x, e.y) || inCone(e.x, e.y) || inBlast(ex, ey) || inCone(ex, ey))) {
         AudioSys.playSfx('scare');
         showSubtitle(`⚡ XUNG EMP TRÚNG ĐÍCH! Lớp ngụy trang "${e.disguiseName}" tan biến — Thực Thể rú lên tháo chạy!`);
         if (game.isHost) entityHitByEmp(); else { e.state = 'flee'; Net.broadcast({ type: 'empHit' }); }
@@ -3635,7 +3638,8 @@
         if (game.isHost) lureEntity(p0.x, p0.y, 6, true); else Net.broadcast({ type: 'empMisfire', x: p0.x, y: p0.y });
         return;
       }
-      showSubtitle('⚡ Đã phóng Xung EMP nhưng phía trước không có gì...');
+      const de = Math.hypot(e.x - p0.x, e.y - p0.y);
+      showSubtitle(de < 6 ? '⚠️ EMP trượt — Thực Thể ở ngoài tầm. Quay mặt về phía nó (bắn xa ~12 m) hoặc chờ nó tới gần ~6 m rồi bắn.' : '⚡ Đã phóng Xung EMP nhưng quanh bạn không có gì...');
     }
 
     function makeFlareMesh() {
@@ -5110,6 +5114,14 @@
         else if (ACTION_KEYS.has(e.code) || e.code === 'Tab') e.preventDefault();
         return;
       }
+      // Bộ gõ tiếng Việt (Unikey/EVKey kiểu Telex) có thể biến phím X thành dấu ngã: vẫn coi đó là X
+      const vk = imeKey(e);
+      if (vk) {
+        if (!imeWarned && game.running) { imeWarned = true; showSubtitle('⚠️ Bộ gõ tiếng Việt đang bật nên phím W/S/X có thể bị đổi thành chữ có dấu. Chuyển sang gõ tiếng Anh (Ctrl+Shift hoặc Alt+Z) khi chơi.'); }
+        if (vk === 'KeyX' && game.running && game.player.alive && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); CodePad.close(); ReactorGame.close(); fireEmpPulse(); }
+        return;
+      }
+      if ((e.code === 'KeyX' || e.code === 'KeyG') && !e.repeat && (CodePad.open || ReactorGame.open)) { CodePad.close(); ReactorGame.close(); }
       if (CodePad.open) {
         e.preventDefault();
         if (/^(Digit|Numpad)\d$/.test(e.code)) CodePad.input(e.code.slice(-1));
@@ -5140,6 +5152,17 @@
       if (e.code === 'KeyX') fireEmpPulse();
     });
     window.addEventListener('keyup', e => { game.keys[e.code] = false; if (e.code === 'KeyV') Radio.stop(); });
+    let imeWarned = false;
+    const IME_X = new Set([...'ãẽĩõũỹẫễỗẵỡữÃẼĨÕŨỸẪỄỖẴỠỮ']);
+    function imeKey(e) {
+      if (!game.running) return null;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return null;
+      if (e.key && e.key.length === 1 && IME_X.has(e.key)) return 'KeyX';
+      if (e.key && e.key.length === 1 && /[\u00C0-\u1EF9]/.test(e.key) && !e.code.startsWith('Key')) return 'other';
+      if ((e.keyCode === 231 || e.keyCode === 229) && e.code === '') return 'other';
+      return null;
+    }
     window.addEventListener('blur', () => { game.keys = {}; Radio.stop(); });
 
     let lastHoverX = null, lastHoverY = null, hoverEdgeTurn = 0;
@@ -5169,6 +5192,7 @@
     function toggleNpcDrawer() {
       const open = !document.getElementById('npcDrawer').classList.toggle('hidden');
       if (open && document.pointerLockElement) document.exitPointerLock();
+      if (!open) document.getElementById('npcInput').blur();
     }
     function toggleFullscreen() {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -5176,7 +5200,7 @@
     }
 
     document.getElementById('toggleDrawerBtn').onclick = toggleNpcDrawer;
-    document.getElementById('closeDrawerBtn').onclick = () => document.getElementById('npcDrawer').classList.add('hidden');
+    document.getElementById('closeDrawerBtn').onclick = () => { document.getElementById('npcDrawer').classList.add('hidden'); document.getElementById('npcInput').blur(); };
     document.getElementById('fullscreenBtn').onclick = toggleFullscreen;
     document.getElementById('btnTalkV').onclick = () => Radio.toggle();
     document.getElementById('voiceAskBtn').onclick = () => Radio.toggle();
@@ -5233,7 +5257,9 @@
       e.preventDefault();
       const inp = document.getElementById('npcInput');
       if (inp.value.trim()) { handlePlayerSpeech(inp.value); inp.value = ''; }
+      inp.blur();
     };
+    document.getElementById('npcInput').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); } });
     document.querySelectorAll('.quick-ask').forEach(b => b.onclick = () => handlePlayerSpeech(b.textContent));
 
     document.getElementById('gfxSelect').value = gfxLevel;
