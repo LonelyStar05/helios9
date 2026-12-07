@@ -39,7 +39,11 @@ Muốn tự test chơi nhiều người trên một máy thì mở 2 cửa sổ 
 
 ### Nếu bạn bè không vào được phòng (thường gặp khi dùng 4G hoặc mạng công ty)
 
-Mạng của họ chặn kết nối trực tiếp, nên cần thêm máy chủ TURN để chuyển tiếp dữ liệu. Có 2 cách:
+Mạng của họ chặn kết nối trực tiếp, nên cần thêm máy chủ TURN để chuyển tiếp dữ liệu. Các máy chủ TURN "dùng chung không cần đăng ký" trên mạng hiện đều đã ngừng chạy (đã thử ngày 07/12/2026).
+
+**Cách dễ nhất — Metered Open Relay (miễn phí 20 GB/tháng):** đăng ký tài khoản miễn phí ở metered.ca, tạo app, lấy link dạng `https://TEN-APP.metered.live/api/v1/turn/credentials?apiKey=KHOA`, rồi dán vào hằng `TURN_API_URL` trong `index.html` (hoặc thêm `?turnApi=<link đó>` vào link game). Game tự lấy mật khẩu TURN trước khi tạo/vào phòng.
+
+Hoặc tự cấu hình TURN theo 2 cách cũ:
 
 - Tự dựng `coturn` trên một VPS, hoặc dùng một dịch vụ TURN có gói miễn phí.
 - Thêm thông tin TURN vào link:
